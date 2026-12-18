@@ -1,107 +1,238 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>T-REG Controller</title>
+  <title>Control-o-REX</title>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#16230f">
   <meta name="description" content="Javascript JoySticks to control the T-REG app">
   <meta name="author" content="Nick Barlow">
   <style>
-    *
-    {
+    :root {
+      --jungle-deep: #16230f;
+      --jungle: #24381a;
+      --leaf: #7cc242;
+      --leaf-dark: #2d5016;
+      --sand: #e6c88f;
+      --sand-dark: #a9824a;
+      --amber: #f0a637;
+      --bone: #f6efdf;
+      --ink: #1a1408;
+      --leg-size: min(78vh, 30vw, 340px);
+      --tail-size: min(44vh, 22vw, 220px);
+    }
+
+    * {
       box-sizing: border-box;
       touch-action: manipulation; /* Disable double-tap-to-zoom, pinch-to-zoom, etc. */
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
     }
 
     html, body {
       margin: 0;
       height: 100%;
+      overflow: hidden;
     }
 
-    body
-    {
-      display: flex;
-      flex-flow: column nowrap;
-      padding: 10px;
-      font-family: arial, sans-serif;
-    }
-
-    .instructions {
-      text-align: center;
-    }
-
-    .row
-    {
-      display: flex;
-      flex-flow: row nowrap;
-      justify-content: center;
-      width:100%;
-      margin: 10px 0;
-      padding: 0px;
-    }
-
-    .column
-    {
-      flex: 1;
-      display: flex;
-      justify-content: center;
+    body {
+      font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Trebuchet MS", system-ui, sans-serif;
+      color: var(--bone);
+      background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23ffffff' fill-opacity='0.04' transform='rotate(-20 60 60)'%3E%3Cellipse cx='60' cy='72' rx='14' ry='16'/%3E%3Cellipse cx='42' cy='46' rx='6' ry='13' transform='rotate(-25 42 46)'/%3E%3Cellipse cx='60' cy='38' rx='6' ry='15'/%3E%3Cellipse cx='78' cy='46' rx='6' ry='13' transform='rotate(25 78 46)'/%3E%3C/g%3E%3C/svg%3E"),
+        radial-gradient(ellipse at 15% 110%, #3d5e25 0%, transparent 55%),
+        radial-gradient(ellipse at 85% -10%, #3a5a22 0%, transparent 50%),
+        linear-gradient(160deg, var(--jungle) 0%, var(--jungle-deep) 100%);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      margin: 0px 10px;
+      justify-items: center;
+      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+               max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     }
 
-    .joyDiv {
-      width: 300px; /* Increased by a factor of 5 */
-      height: 300px; /* Increased by a factor of 5 */
+    .stick {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
     }
 
-    #joystick1
-    {
-      border: 1px solid #FF0000;
+    .pad {
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, rgba(0,0,0,0.0) 55%, rgba(0,0,0,0.35) 100%),
+        radial-gradient(circle at 35% 30%, #5a4527 0%, #3b2c17 70%);
+      box-shadow:
+        inset 0 4px 14px rgba(0,0,0,0.6),
+        0 0 0 4px var(--sand-dark),
+        0 0 0 7px rgba(0,0,0,0.25),
+        0 10px 24px rgba(0,0,0,0.45);
+    }
+    .pad.leg { width: var(--leg-size); height: var(--leg-size); }
+    .pad.tail { width: var(--tail-size); height: var(--tail-size); }
+    .pad { overflow: hidden; }
+    .pad canvas { display: block; }
+
+    .label {
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--sand);
+      background: rgba(0,0,0,0.3);
+      padding: 3px 12px;
+      border-radius: 999px;
     }
 
-    #joystick2
-    {
-      border: 1px solid #0000FF;
+    .centre {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-width: 0;
     }
 
-    #joystick3
-    {
-      border: 1px solid #00FF00;
+    header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
 
-    #interactButton
-    {
-      min-width: 100px;
-      height: 100%;
+    h1 {
+      margin: 0;
+      font-size: clamp(18px, 5vh, 30px);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      color: var(--leaf);
+      text-shadow: 0 2px 0 var(--leaf-dark), 0 4px 10px rgba(0,0,0,0.5);
+      white-space: nowrap;
     }
 
-    .button {
-      margin: 0 20px;
-      font-size: 2em; /* Increased font size */
-      padding: 20px; /* Increased padding for larger button size */
+    .status {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #b33a2a;
+      box-shadow: 0 0 0 2px rgba(0,0,0,0.35);
+      flex: none;
+    }
+    .status.on {
+      background: var(--leaf);
+      box-shadow: 0 0 0 2px rgba(0,0,0,0.35), 0 0 10px var(--leaf);
+    }
+
+    .buttons {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    button {
+      font: inherit;
+      font-weight: 900;
+      border: none;
+      cursor: pointer;
+      border-radius: 18px;
+      transition: transform 0.06s, box-shadow 0.06s;
+    }
+    button:active {
+      transform: translateY(3px);
+    }
+
+    .jaw {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 92px;
+      padding: 8px 14px;
+      font-size: clamp(12px, 3.6vh, 16px);
+      color: var(--ink);
+      background: linear-gradient(180deg, var(--bone) 0%, var(--sand) 100%);
+      box-shadow: 0 5px 0 var(--sand-dark), 0 8px 16px rgba(0,0,0,0.4);
+    }
+    .jaw:active { box-shadow: 0 2px 0 var(--sand-dark), 0 4px 8px rgba(0,0,0,0.4); }
+    .jaw .icon { font-size: clamp(20px, 7vh, 30px); line-height: 1; }
+
+    .restart {
+      width: 54px;
+      font-size: 26px;
+      color: var(--ink);
+      background: linear-gradient(180deg, #ffc566 0%, var(--amber) 100%);
+      box-shadow: 0 5px 0 #a8661a, 0 8px 16px rgba(0,0,0,0.4);
+    }
+    .restart:active { box-shadow: 0 2px 0 #a8661a, 0 4px 8px rgba(0,0,0,0.4); }
+
+    /* Ask for landscape on phones held upright */
+    .rotate {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: var(--jungle-deep);
+      text-align: center;
+      padding: 24px;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--sand);
+    }
+    .rotate .phone {
+      font-size: 64px;
+      animation: tilt 2s ease-in-out infinite;
+    }
+    @keyframes tilt {
+      0%, 30% { transform: rotate(0deg); }
+      60%, 100% { transform: rotate(-90deg); }
+    }
+    @media (orientation: portrait) and (max-width: 900px) {
+      .rotate { display: flex; }
     }
   </style>
   <script src="joy.js"></script>
   <script>
     var ws;
     var lastSent = null;
+    var Joy1, Joy2, Joy3;
 
     function init() {
+        connect();
+        buildSticks();
+        // Rebuild whenever a pad changes size (layout settling, rotation, window resize).
+        let resizeTimer;
+        const observer = new ResizeObserver(() => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(buildSticks, 150);
+        });
+        document.querySelectorAll(".pad").forEach(pad => observer.observe(pad));
+    }
+
+    function connect() {
         // Connect to the server that served this page (index.js), over wss:// when the page is https.
         const scheme = location.protocol === "https:" ? "wss://" : "ws://";
         ws = new WebSocket(scheme + location.host);
-
-        ws.onopen = function() {
-            output("onopen");
+        ws.onopen = () => setStatus(true);
+        ws.onclose = () => {
+            setStatus(false);
+            setTimeout(connect, 2000);
         };
+        ws.onerror = (e) => console.log(e);
+    }
 
-        ws.onclose = function() {
-            output("onclose");
-        };
-
-        ws.onerror = function(e) {
-            output("onerror");
-            console.log(e);
-        };
+    function setStatus(connected) {
+        const el = document.getElementById("status");
+        el.classList.toggle("on", connected);
+        el.title = connected ? "Connected" : "Not connected";
     }
 
     function send(msg) {
@@ -119,11 +250,41 @@
         } else {
             msg = "centred";
         }
-        // joy.js fires callbacks on every touch/mouse release anywhere on the page, so skip repeats.
+        // Skip repeats (e.g. several sticks reporting centred at once).
         if (msg !== lastSent) {
             send(msg);
             lastSent = msg;
         }
+    }
+
+    // joy.js sizes its canvas from the container when created, so (re)build the sticks
+    // whenever the pads change size, e.g. when the phone is rotated.
+    function buildSticks() {
+        const legStyle = {
+            internalFillColor: "#7cc242",
+            internalStrokeColor: "#2d5016",
+            internalLineWidth: 4,
+            externalStrokeColor: "#e6c88f",
+            externalLineWidth: 4,
+            autoReturnToCenter: true
+        };
+        const tailStyle = Object.assign({}, legStyle, {
+            internalFillColor: "#f0a637",
+            internalStrokeColor: "#8a5512"
+        });
+        Joy1 = makeStick("joy1Div", "joystick1", legStyle, Joy1);
+        Joy2 = makeStick("joy2Div", "joystick2", legStyle, Joy2);
+        Joy3 = makeStick("joy3Div", "joystick3", tailStyle, Joy3);
+    }
+
+    function makeStick(divId, title, style, existing) {
+        const div = document.getElementById(divId);
+        const old = div.querySelector("canvas");
+        if (existing && old && old.width === div.clientWidth && old.height === div.clientHeight) {
+            return existing;
+        }
+        div.innerHTML = "";
+        return new JoyStick(divId, Object.assign({ title: title }, style), sendPositions);
     }
 
     function sendOpen() {
@@ -135,60 +296,38 @@
     function sendStart() {
         send("start");
     }
-
-    function output(str) {
-        const log = document.getElementById("log");
-        const escaped = str.replace(/&/, "&amp;").replace(/</, "&lt;").
-        replace(/>/, "&gt;").replace(/"/, "&quot;"); // "
-        log.innerHTML = escaped + "<br>" + log.innerHTML;
-    }
   </script>
 </head>
 <body onload="init();">
-  <div class="instructions">
-    <h2>Control-o-REX</h2>
-    <p>
-      Use the left stick to control the left leg, the right stick to control the right leg, the centre stick to control the tail, and the buttons to open or close the jaw.
-    </p>
+  <div class="stick">
+    <div id="joy1Div" class="pad leg"></div>
+    <div class="label">Left leg</div>
   </div>
-  <div class="row">
-    <div class="column">
-      <div id="joy1Div" class="joyDiv"></div>
-    </div>
-    <div class="column">
-      <div id="joy2Div" class="joyDiv"></div>
-    </div>
-  </div>
-  <div class="row">
-    <div class="column">
-      <div id="joy3Div" class="joyDiv"></div>
-    </div>
-  </div>
-  <div class="row">
-    <div class="column">
-      <button id="openButton" class="button" onclick="sendOpen();">Open Jaw</button>
-    </div>
-    <div class="column">
-      <button id="startButton" class="button" onclick="sendStart();">(re)start</button>
-    </div>
-    <div class="column">
-      <button id="closeButton" class="button" onclick="sendClose();">Close Jaw</button>
-    </div>
-  </div>
-  <div id="log"></div>
-  <script type="text/javascript">
-    // Create JoyStick object into 'joy1Div'
-    const joy1Param = { "title": "joystick1", "autoReturnToCenter": true };
-    const Joy1 = new JoyStick('joy1Div', joy1Param, sendPositions);
 
-    // Create JoyStick object into 'joy2Div'
-    const joy2Param = { "title": "joystick2", "autoReturnToCenter": true };
-    const Joy2 = new JoyStick('joy2Div', joy2Param, sendPositions);
+  <div class="centre">
+    <header>
+      <h1>🦖 Control-o-REX</h1>
+      <span id="status" class="status" title="Not connected"></span>
+    </header>
+    <div class="stick">
+      <div id="joy3Div" class="pad tail"></div>
+      <div class="label">Tail</div>
+    </div>
+    <div class="buttons">
+      <button id="openButton" class="jaw" onclick="sendOpen();"><span class="icon">😮</span>Open jaw</button>
+      <button id="startButton" class="restart" onclick="sendStart();" title="(Re)start">↻</button>
+      <button id="closeButton" class="jaw" onclick="sendClose();"><span class="icon">😬</span>Close jaw</button>
+    </div>
+  </div>
 
-    // Create JoyStick object into 'joy3Div'
-    const joy3Param = { "title": "joystick3", "autoReturnToCenter": true };
-    const Joy3 = new JoyStick('joy3Div', joy3Param, sendPositions);
+  <div class="stick">
+    <div id="joy2Div" class="pad leg"></div>
+    <div class="label">Right leg</div>
+  </div>
 
-  </script>
+  <div class="rotate">
+    <div class="phone">📱</div>
+    Turn your phone sideways to play
+  </div>
 </body>
 </html>
