@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>T-REG Controller</title>
+  <meta charset="utf-8">
+  <meta name="description" content="Javascript JoySticks to control the T-REG app">
+  <meta name="author" content="Nick Barlow">
+  <style>
+    *
+    {
+      box-sizing: border-box;
+      touch-action: manipulation; /* Disable double-tap-to-zoom, pinch-to-zoom, etc. */
+    }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+    }
+
+    body
+    {
+      display: flex;
+      flex-flow: column nowrap;
+      padding: 10px;
+      font-family: arial, sans-serif;
+    }
+
+    .instructions {
+      text-align: center;
+    }
+
+    .row
+    {
+      display: flex;
+      flex-flow: row nowrap;
+      justify-content: center;
+      width:100%;
+      margin: 10px 0;
+      padding: 0px;
+    }
+
+    .column
+    {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin: 0px 10px;
+    }
+
+    .joyDiv {
+      width: 300px; /* Increased by a factor of 5 */
+      height: 300px; /* Increased by a factor of 5 */
+    }
+
+    #joystick1
+    {
+      border: 1px solid #FF0000;
+    }
+
+    #joystick2
+    {
+      border: 1px solid #0000FF;
+    }
+
+    #joystick3
+    {
+      border: 1px solid #00FF00;
+    }
+
+    #interactButton
+    {
+      min-width: 100px;
+      height: 100%;
+    }
+
+    .button {
+      margin: 0 20px;
+      font-size: 2em; /* Increased font size */
+      padding: 20px; /* Increased padding for larger button size */
+    }
+  </style>
+  <script src="joy.js"></script>
+  <script>
+    var ws;
+    var lastSent = null;
+
+    function init() {
+        // Connect to the server that served this page (index.js), over wss:// when the page is https.
+        const scheme = location.protocol === "https:" ? "wss://" : "ws://";
+        ws = new WebSocket(scheme + location.host);
+
+        ws.onopen = function() {
+            output("onopen");
+        };
+
+        ws.onclose = function() {
+            output("onclose");
+        };
+
+        ws.onerror = function(e) {
+            output("onerror");
+            console.log(e);
+        };
+    }
+
+    function send(msg) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(msg);
+        }
+    }
+
+    // Called by every joystick whenever it moves or is released.
+    function sendPositions() {
+        const p = [Joy1.GetX(), Joy1.GetY(), Joy2.GetX(), Joy2.GetY(), Joy3.GetX(), Joy3.GetY()].map(Number);
+        let msg;
+        if (p.some(v => v !== 0)) {
+            msg = `{ "joy1X": ${p[0]}, "joy1Y": ${p[1]}, "joy2X": ${p[2]}, "joy2Y": ${p[3]}, "joy3X": ${p[4]}, "joy3Y": ${p[5]}}`;
+        } else {
+            msg = "centred";
+        }
+        // joy.js fires callbacks on every touch/mouse release anywhere on the page, so skip repeats.
+        if (msg !== lastSent) {
+            send(msg);
+            lastSent = msg;
+        }
+    }
+
+    function sendOpen() {
+        send("open");
+    }
+    function sendClose() {
+        send("close");
+    }
+    function sendStart() {
+        send("start");
+    }
+
+    function output(str) {
+        const log = document.getElementById("log");
+        const escaped = str.replace(/&/, "&amp;").replace(/</, "&lt;").
+        replace(/>/, "&gt;").replace(/"/, "&quot;"); // "
+        log.innerHTML = escaped + "<br>" + log.innerHTML;
+    }
+  </script>
+</head>
+<body onload="init();">
+  <div class="instructions">
+    <h2>Control-o-REX</h2>
+    <p>
+      Use the left stick to control the left leg, the right stick to control the right leg, the centre stick to control the tail, and the buttons to open or close the jaw.
+    </p>
+  </div>
+  <div class="row">
+    <div class="column">
+      <div id="joy1Div" class="joyDiv"></div>
+    </div>
+    <div class="column">
+      <div id="joy2Div" class="joyDiv"></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="column">
+      <div id="joy3Div" class="joyDiv"></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="column">
+      <button id="openButton" class="button" onclick="sendOpen();">Open Jaw</button>
+    </div>
+    <div class="column">
+      <button id="startButton" class="button" onclick="sendStart();">(re)start</button>
+    </div>
+    <div class="column">
+      <button id="closeButton" class="button" onclick="sendClose();">Close Jaw</button>
+    </div>
+  </div>
+  <div id="log"></div>
+  <script type="text/javascript">
+    // Create JoyStick object into 'joy1Div'
+    const joy1Param = { "title": "joystick1", "autoReturnToCenter": true };
+    const Joy1 = new JoyStick('joy1Div', joy1Param, sendPositions);
+
+    // Create JoyStick object into 'joy2Div'
+    const joy2Param = { "title": "joystick2", "autoReturnToCenter": true };
+    const Joy2 = new JoyStick('joy2Div', joy2Param, sendPositions);
+
+    // Create JoyStick object into 'joy3Div'
+    const joy3Param = { "title": "joystick3", "autoReturnToCenter": true };
+    const Joy3 = new JoyStick('joy3Div', joy3Param, sendPositions);
+
+  </script>
+</body>
+</html>
