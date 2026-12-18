@@ -1,366 +1,539 @@
 <!DOCTYPE html>
 <html>
-  <head>
-    <title>DOOM Controller</title>
-    <meta charset="utf-8">
-    <meta name="author" content="Nick Barlow">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <style>
-      * {
-        box-sizing: border-box;
-        touch-action: manipulation;
-        -webkit-tap-highlight-color: transparent;
-        user-select: none;
-        -webkit-user-select: none;
-        margin: 0;
-        padding: 0;
-      }
+<head>
+  <title>DOOM Controller</title>
+  <meta charset="utf-8">
+  <meta name="author" content="Nick Barlow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b0302">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --px: 4px;                 /* size of one "pixel" in the bevels */
+      --blood: #b3120a;
+      --blood-hot: #ff2a00;
+      --ember: #ff7a00;
+      --flame: #ffc21a;
+      --bone: #d9c9a8;
+      --rust: #5a2a14;
+      --rust-light: #8c4a22;
+      --steel: #3a3532;
+      --steel-dark: #1d1a18;
+      --steel-light: #6b625b;
+      --cell: min(19vh, 10.5vw, 86px);
+      --pixel-font: 'Press Start 2P', ui-monospace, monospace;
+    }
 
-      html, body {
-        width: 100%;
-        height: 100%;
-        background: #080000;
-        color: #cc0000;
-        font-family: 'Press Start 2P', monospace;
-        overflow: hidden;
-      }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
 
-      .controller {
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-        width: 100%;
-        height: 100%;
-        padding: 10px 16px;
-        gap: 8px;
-      }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
 
-      /* ── D-PAD (left) ── */
-      .dpad {
-        display: grid;
-        grid-template-columns: repeat(3, 72px);
-        grid-template-rows: repeat(3, 72px);
-        gap: 4px;
-        flex-shrink: 0;
-      }
+    html {
+      background: #0b0302;
+    }
 
-      .dpad-btn {
-        background: #150000;
-        border: 2px solid #8b0000;
-        color: #cc0000;
-        font-size: 26px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        border-radius: 4px;
-        transition: background 0.05s, color 0.05s;
-      }
+    body {
+      font-family: var(--pixel-font);
+      color: var(--bone);
+      display: flex;
+      flex-direction: column;
+      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+               max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      gap: 8px;
+    }
 
-      .dpad-btn:active {
-        background: #cc0000;
-        color: #080000;
-        border-color: #ff2200;
-        box-shadow: 0 0 12px #ff2200;
-      }
+    /* Dark brick wall + flickering red emergency light */
+    .wall {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        linear-gradient(rgba(0,0,0,0.55) 2px, transparent 2px) 0 0 / 64px 32px,
+        linear-gradient(90deg, rgba(0,0,0,0.55) 2px, transparent 2px) 0 0 / 64px 64px,
+        linear-gradient(90deg, rgba(0,0,0,0.55) 2px, transparent 2px) 32px 32px / 64px 64px,
+        linear-gradient(180deg, #2a0f09 0%, #1a0805 60%, #0b0302 100%);
+      image-rendering: pixelated;
+    }
+    .glow {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at 50% -10%, rgba(255, 42, 0, 0.30), transparent 60%),
+        radial-gradient(ellipse at 50% 120%, rgba(255, 90, 0, 0.22), transparent 55%),
+        radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.75) 100%);
+      animation: flicker 7s infinite;
+    }
+    @keyframes flicker {
+      0%, 18%, 22%, 60%, 63%, 100% { opacity: 1; }
+      20% { opacity: 0.45; }
+      61% { opacity: 0.6; }
+      62% { opacity: 0.9; }
+    }
+    /* CRT scanlines */
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      background: repeating-linear-gradient(transparent 0 2px, rgba(0,0,0,0.22) 2px 3px);
+    }
 
-      .dpad-empty {
-        background: #0a0000;
-        border: 1px solid #200000;
-        border-radius: 4px;
-      }
+    /* ---- Header ---- */
+    header {
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 30px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .skull {
+      width: 33px;
+      height: 30px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23d9c9a8' d='M3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM1 1h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM0 3h1v1h-1zM1 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM5 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM9 6h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM6 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1z'/%3E%3Cpath fill='%23ff2a00' d='M2 3h3v2h-3zM6 3h3v2h-3z'/%3E%3C/svg%3E") center / contain no-repeat;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 0 6px rgba(255, 42, 0, 0.6));
+    }
+    .brand h1 {
+      font-size: 14px;
+      font-weight: normal;
+      letter-spacing: 2px;
+      color: var(--blood-hot);
+      text-shadow: 2px 2px 0 #3a0000, 0 0 12px rgba(255, 42, 0, 0.6);
+    }
+    .brand h1 small {
+      display: block;
+      margin-top: 4px;
+      font-size: 7px;
+      letter-spacing: 3px;
+      color: var(--rust-light);
+      text-shadow: none;
+    }
+    .link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 8px;
+      color: var(--rust-light);
+    }
+    .lamp {
+      width: 12px;
+      height: 12px;
+      background: #3a0d08;
+      box-shadow: inset -2px -2px 0 rgba(0,0,0,0.5), 0 0 0 2px #120403;
+    }
+    .link.on { color: var(--ember); }
+    .link.on .lamp {
+      background: var(--blood-hot);
+      box-shadow: inset -2px -2px 0 rgba(0,0,0,0.35), 0 0 0 2px #120403, 0 0 10px var(--blood-hot);
+      animation: pulse-lamp 1.2s steps(2) infinite;
+    }
+    @keyframes pulse-lamp { 50% { background: #a31800; box-shadow: inset -2px -2px 0 rgba(0,0,0,0.35), 0 0 0 2px #120403; } }
 
-      /* ── CENTER (talk) ── */
-      .center-panel {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 14px;
-        flex-shrink: 0;
-      }
+    /* ---- Main control deck ---- */
+    main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      justify-items: center;
+      gap: 10px;
+    }
 
-      .talk-label {
-        font-size: 6px;
-        color: #550000;
-        letter-spacing: 1px;
-        margin-bottom: -8px;
-      }
+    /* Riveted rusty metal plate */
+    .plate {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 18px 18px 12px;
+      background:
+        radial-gradient(circle at 9px 9px, var(--steel-light) 0 2px, #0d0b0a 2.5px 3.5px, transparent 4px),
+        radial-gradient(circle at calc(100% - 9px) 9px, var(--steel-light) 0 2px, #0d0b0a 2.5px 3.5px, transparent 4px),
+        radial-gradient(circle at 9px calc(100% - 9px), var(--steel-light) 0 2px, #0d0b0a 2.5px 3.5px, transparent 4px),
+        radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), var(--steel-light) 0 2px, #0d0b0a 2.5px 3.5px, transparent 4px),
+        radial-gradient(ellipse at 20% 85%, rgba(140, 74, 34, 0.45), transparent 45%),
+        radial-gradient(ellipse at 85% 15%, rgba(90, 42, 20, 0.5), transparent 40%),
+        linear-gradient(160deg, var(--steel) 0%, var(--steel-dark) 100%);
+      box-shadow:
+        inset var(--px) var(--px) 0 rgba(255,255,255,0.08),
+        inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 rgba(0,0,0,0.5),
+        0 0 0 3px #0a0807,
+        0 10px 24px rgba(0,0,0,0.7);
+    }
+    .plate-label {
+      font-size: 8px;
+      letter-spacing: 3px;
+      color: var(--rust-light);
+      text-shadow: 1px 1px 0 #000;
+    }
 
-      .hold-btn {
-        width: 96px;
-        height: 96px;
-        background: #150000;
-        border: 2px solid #550000;
-        color: #770000;
-        font-family: 'Press Start 2P', monospace;
-        font-size: 7px;
-        line-height: 1.6;
-        cursor: pointer;
-        border-radius: 4px;
-        transition: background 0.05s, color 0.05s, border-color 0.05s;
-      }
+    /* Chunky pixel-bevel buttons */
+    .btn {
+      font-family: var(--pixel-font);
+      color: var(--bone);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-shadow: 2px 2px 0 #000;
+      background: linear-gradient(180deg, #4a1a10 0%, #2c0d07 100%);
+      box-shadow:
+        inset var(--px) var(--px) 0 #8c3a20,
+        inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #160503,
+        0 0 0 3px #0a0302;
+    }
+    .btn.held {
+      background: linear-gradient(180deg, var(--blood-hot) 0%, var(--blood) 100%);
+      color: #fff2d0;
+      box-shadow:
+        inset var(--px) var(--px) 0 #5a0500,
+        inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #ff8a50,
+        0 0 0 3px #0a0302,
+        0 0 18px rgba(255, 42, 0, 0.8);
+    }
 
-      .hold-btn.listening {
-        background: #2a0000;
-        border-color: #ff0000;
-        color: #ff4444;
-        box-shadow: 0 0 14px #ff0000;
-      }
+    /* Movement pad */
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, var(--cell));
+      grid-template-rows: repeat(3, var(--cell));
+      gap: 6px;
+    }
+    .dpad .btn { font-size: calc(var(--cell) * 0.32); }
+    .dpad .up    { grid-area: 1 / 2; }
+    .dpad .left  { grid-area: 2 / 1; }
+    .dpad .right { grid-area: 2 / 3; }
+    .dpad .down  { grid-area: 3 / 2; }
+    .dpad .hub {
+      grid-area: 2 / 2;
+      margin: 22%;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23d9c9a8' d='M3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM1 1h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM0 3h1v1h-1zM1 3h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM5 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM9 6h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM6 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1z'/%3E%3Cpath fill='%23ff2a00' d='M2 3h3v2h-3zM6 3h3v2h-3z'/%3E%3C/svg%3E") center / 80% no-repeat, #120403;
+      image-rendering: pixelated;
+      box-shadow: inset 3px 3px 0 #000, inset -3px -3px 0 #3a1a10;
+      opacity: 0.8;
+    }
 
-      .toggle-btn {
-        width: 96px;
-        height: 56px;
-        background: #150000;
-        border: 2px solid #3a0000;
-        color: #550000;
-        font-family: 'Press Start 2P', monospace;
-        font-size: 6px;
-        line-height: 1.6;
-        cursor: pointer;
-        border-radius: 4px;
-        transition: background 0.05s, color 0.05s, border-color 0.05s;
-      }
+    /* Talk: speaker grille button + mode switch */
+    .talk {
+      width: min(36vh, 19vw, 150px);
+      height: min(36vh, 19vw, 150px);
+      border-radius: 50%;
+      flex-direction: column;
+      gap: 8px;
+      font-size: clamp(7px, 2.4vh, 10px);
+      line-height: 1.6;
+      background:
+        radial-gradient(circle, #000 0 1.5px, transparent 2px) 0 0 / 8px 8px,
+        radial-gradient(circle at 40% 35%, #4a4038, #1d1a18 70%);
+      box-shadow:
+        inset 0 0 0 6px #2a2522,
+        inset 0 0 0 9px #0a0807,
+        inset 0 0 24px rgba(0,0,0,0.9),
+        0 0 0 3px #0a0302;
+      color: var(--rust-light);
+    }
+    .talk .mic { font-size: clamp(14px, 6vh, 26px); text-shadow: none; filter: grayscale(1) brightness(0.8); }
+    .talk.listening {
+      color: #fff2d0;
+      background:
+        radial-gradient(circle, #000 0 1.5px, transparent 2px) 0 0 / 8px 8px,
+        radial-gradient(circle at 40% 35%, var(--blood-hot), #4a0500 75%);
+      box-shadow:
+        inset 0 0 0 6px #5a0a00,
+        inset 0 0 0 9px #0a0807,
+        0 0 0 3px #0a0302,
+        0 0 26px rgba(255, 42, 0, 0.9);
+      animation: throb 0.6s ease-in-out infinite;
+    }
+    .talk.listening .mic { filter: none; }
+    @keyframes throb { 50% { transform: scale(1.04); } }
 
-      .toggle-btn.active {
-        background: #2a0000;
-        border-color: #ff0000;
-        color: #ff4444;
-        box-shadow: 0 0 14px #ff0000;
-      }
+    .switch {
+      gap: 10px;
+      padding: 10px 14px;
+      font-size: 8px;
+      line-height: 1.6;
+      text-align: left;
+    }
+    .switch .lamp { flex: none; }
+    .switch.active .lamp {
+      background: var(--blood-hot);
+      box-shadow: inset -2px -2px 0 rgba(0,0,0,0.35), 0 0 0 2px #120403, 0 0 10px var(--blood-hot);
+    }
+    .switch.active { color: var(--flame); }
 
-      /* ── RIGHT PANEL ── */
-      .right-panel {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        flex-shrink: 0;
-      }
+    /* Turn + fire + use */
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(2, calc(var(--cell) * 1.15));
+      grid-template-rows: calc(var(--cell) * 0.8) calc(var(--cell) * 1.25);
+      gap: 8px;
+    }
+    .actions .turn { font-size: clamp(7px, 2.4vh, 11px); gap: 6px; }
+    .actions .use { font-size: clamp(8px, 2.6vh, 12px); }
+    .fire {
+      font-size: clamp(9px, 3.2vh, 14px);
+      color: #fff2d0;
+      background:
+        linear-gradient(0deg, rgba(255, 194, 26, 0.35) 0%, transparent 60%),
+        linear-gradient(180deg, #a31800 0%, #5a0a00 100%);
+      box-shadow:
+        inset var(--px) var(--px) 0 #ff6a2a,
+        inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #2a0400,
+        0 0 0 3px #0a0302,
+        0 0 14px rgba(255, 90, 0, 0.45);
+      animation: smoulder 2.4s ease-in-out infinite;
+    }
+    @keyframes smoulder {
+      50% { box-shadow: inset var(--px) var(--px) 0 #ff6a2a, inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #2a0400, 0 0 0 3px #0a0302, 0 0 22px rgba(255, 120, 0, 0.7); }
+    }
+    .fire.held {
+      animation: none;
+      background: linear-gradient(180deg, var(--flame) 0%, var(--ember) 60%, var(--blood-hot) 100%);
+      color: #2a0400;
+      text-shadow: 1px 1px 0 rgba(255,255,255,0.4);
+      box-shadow:
+        inset var(--px) var(--px) 0 #a33a00,
+        inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #fff0a0,
+        0 0 0 3px #0a0302,
+        0 0 30px rgba(255, 160, 0, 0.95);
+    }
 
-      .turn-row {
-        display: flex;
-        gap: 8px;
-      }
+    /* Ask for landscape on phones held upright */
+    .rotate {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 24px;
+      text-align: center;
+      font-size: 11px;
+      line-height: 2;
+      color: var(--blood-hot);
+      background: #0b0302;
+    }
+    .rotate .skull { width: 88px; height: 80px; animation: tilt 2.4s steps(4) infinite; }
+    @keyframes tilt {
+      0%, 30% { transform: rotate(0deg); }
+      60%, 100% { transform: rotate(-90deg); }
+    }
+    @media (orientation: portrait) and (max-width: 900px) {
+      .rotate { display: flex; }
+    }
+  </style>
+  <script>
+    var ws;
+    var talkToggle = false;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
 
-      .turn-btn {
-        width: 80px;
-        height: 72px;
-        background: #150000;
-        border: 2px solid #8b0000;
-        color: #cc0000;
-        font-size: 26px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        border-radius: 4px;
-        transition: background 0.05s, color 0.05s;
-      }
-
-      .turn-btn:active {
-        background: #cc0000;
-        color: #080000;
-        border-color: #ff2200;
-        box-shadow: 0 0 12px #ff2200;
-      }
-
-      .action-row {
-        display: flex;
-        gap: 8px;
-      }
-
-      .action-btn {
-        width: 80px;
-        height: 60px;
-        background: #150000;
-        border: 2px solid #8b0000;
-        color: #cc0000;
-        font-family: 'Press Start 2P', monospace;
-        font-size: 8px;
-        cursor: pointer;
-        border-radius: 4px;
-        transition: background 0.05s, color 0.05s;
-      }
-
-      .action-btn.fire {
-        border-color: #cc4400;
-        color: #ff6600;
-        font-size: 9px;
-      }
-
-      .action-btn:active {
-        background: #cc0000;
-        color: #080000;
-        box-shadow: 0 0 12px #ff2200;
-      }
-
-      .action-btn.fire:active {
-        background: #cc4400;
-        box-shadow: 0 0 16px #ff6600;
-      }
-    </style>
-
-    <script>
-      var ws;
-      var talkToggle = false;
-
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      let recognition = null;
-
-      function init() {
-        ws = new WebSocket("ws://localhost:8080");
-
-        ws.onopen = function() {
-          ws.send("Hello from Controller");
-        };
-
-        ws.onerror = function(e) {
-          console.log(e);
-        };
+    function init() {
+        connect();
+        setupHoldButtons();
 
         if (SpeechRecognition) {
-          recognition = new SpeechRecognition();
-          recognition.continuous = false;
-          recognition.interimResults = false;
-          recognition.lang = 'en-US';
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
 
-          recognition.onresult = function(event) {
-            const transcript = event.results[0][0].transcript;
-            ws.send("DOOM: speech " + transcript);
-          };
-
-          recognition.onerror = function(event) {
-            console.log("speech error: " + event.error);
-            document.getElementById("hold-btn").classList.remove("listening");
-          };
-
-          recognition.onend = function() {
-            document.getElementById("hold-btn").classList.remove("listening");
-          };
+            recognition.onresult = function(event) {
+                const transcript = event.results[0][0].transcript;
+                send("DOOM: speech " + transcript);
+            };
+            recognition.onerror = function(event) {
+                console.log("speech error: " + event.error);
+                document.getElementById("hold-btn").classList.remove("listening");
+            };
+            recognition.onend = function() {
+                document.getElementById("hold-btn").classList.remove("listening");
+            };
         }
-      }
+    }
 
-      function sendKey(key) {
-        ws.send("DOOM: " + key);
-      }
+    function connect() {
+        // Connect to the server that served this page (index.js), over wss:// when the page is https.
+        const scheme = location.protocol === "https:" ? "wss://" : "ws://";
+        ws = new WebSocket(scheme + location.host);
+        ws.onopen = function() {
+            ws.send("Hello from Controller");
+            setLink(true);
+        };
+        ws.onclose = function() {
+            setLink(false);
+            setTimeout(connect, 2000);
+        };
+        ws.onerror = function(e) {
+            console.log(e);
+        };
+    }
 
-      let holdInterval = null;
+    function setLink(connected) {
+        document.getElementById("link").classList.toggle("on", connected);
+        document.getElementById("link-text").textContent = connected ? "LINKED" : "NO LINK";
+    }
 
-      function holdKey(key) {
+    function send(msg) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(msg);
+        }
+    }
+
+    function sendKey(key) {
+        send("DOOM: " + key);
+    }
+
+    // Each held key repeats on its own timer, so moving and firing at the same time works.
+    const holdIntervals = {};
+
+    function holdKey(key) {
+        if (holdIntervals[key]) return;
         sendKey(key);
-        holdInterval = setInterval(() => sendKey(key), 100);
-      }
+        holdIntervals[key] = setInterval(() => sendKey(key), 100);
+    }
 
-      function releaseKey() {
-        clearInterval(holdInterval);
-        holdInterval = null;
-      }
+    function releaseKey(key) {
+        clearInterval(holdIntervals[key]);
+        delete holdIntervals[key];
+    }
 
-      function setTalkMode(on) {
+    // Buttons with data-hold repeat while held; buttons with data-tap send once per press.
+    function setupHoldButtons() {
+        document.querySelectorAll("[data-hold], [data-tap]").forEach(btn => {
+            const hold = btn.dataset.hold;
+            const key = hold || btn.dataset.tap;
+            const press = (e) => {
+                e.preventDefault();
+                btn.classList.add("held");
+                if (hold) { holdKey(key); } else { sendKey(key); }
+            };
+            const release = (e) => {
+                e.preventDefault();
+                btn.classList.remove("held");
+                if (hold) releaseKey(key);
+            };
+            btn.addEventListener("touchstart", press, { passive: false });
+            btn.addEventListener("touchend", release, { passive: false });
+            btn.addEventListener("touchcancel", release, { passive: false });
+            btn.addEventListener("mousedown", press);
+            btn.addEventListener("mouseup", release);
+            btn.addEventListener("mouseleave", (e) => { if (btn.classList.contains("held")) release(e); });
+        });
+    }
+
+    function setTalkMode(on) {
         talkToggle = on;
         const btn = document.getElementById("toggle-btn");
-        if (on) {
-          btn.classList.add("active");
-          btn.innerHTML = "TALK<br>MODE<br>ON";
-          ws.send("DOOM: talk mode on");
-        } else {
-          btn.classList.remove("active");
-          btn.innerHTML = "TALK<br>MODE<br>OFF";
-          ws.send("DOOM: talk mode off");
-        }
-      }
+        btn.classList.toggle("active", on);
+        document.getElementById("toggle-text").innerHTML = on ? "TALK<br>MODE ON" : "TALK<br>MODE OFF";
+        send(on ? "DOOM: talk mode on" : "DOOM: talk mode off");
+    }
 
-      function toggleTalk() {
+    function toggleTalk() {
         setTalkMode(!talkToggle);
-      }
+    }
 
-      function startHold() {
+    function startHold() {
         if (!recognition) return;
         if (!talkToggle) setTalkMode(true);
         try {
-          recognition.start();
-          document.getElementById("hold-btn").classList.add("listening");
+            recognition.start();
+            document.getElementById("hold-btn").classList.add("listening");
         } catch(e) {}
-      }
+    }
 
-      function stopHold() {
+    function stopHold() {
         if (!recognition) return;
         recognition.stop();
-      }
-    </script>
-  </head>
+    }
+  </script>
+</head>
+<body onload="init();">
+  <div class="wall"></div>
+  <div class="glow"></div>
+  <div class="scanlines"></div>
 
-  <body onload="init();">
-    <div class="controller">
-
-      <!-- LEFT: WASD D-pad -->
-      <div class="dpad">
-        <div class="dpad-empty"></div>
-        <button class="dpad-btn"
-                ontouchstart="holdKey('W'); event.preventDefault();"
-                ontouchend="releaseKey(); event.preventDefault();"
-                onmousedown="holdKey('W');" onmouseup="releaseKey();">&#8593;</button>
-        <div class="dpad-empty"></div>
-
-        <button class="dpad-btn"
-                ontouchstart="holdKey('A'); event.preventDefault();"
-                ontouchend="releaseKey(); event.preventDefault();"
-                onmousedown="holdKey('A');" onmouseup="releaseKey();">&#8592;</button>
-        <div class="dpad-empty"></div>
-        <button class="dpad-btn"
-                ontouchstart="holdKey('D'); event.preventDefault();"
-                ontouchend="releaseKey(); event.preventDefault();"
-                onmousedown="holdKey('D');" onmouseup="releaseKey();">&#8594;</button>
-
-        <div class="dpad-empty"></div>
-        <button class="dpad-btn"
-                ontouchstart="holdKey('S'); event.preventDefault();"
-                ontouchend="releaseKey(); event.preventDefault();"
-                onmousedown="holdKey('S');" onmouseup="releaseKey();">&#8595;</button>
-        <div class="dpad-empty"></div>
-      </div>
-
-      <!-- CENTER: Talk buttons -->
-      <div class="center-panel">
-        <button class="hold-btn" id="hold-btn"
-                ontouchstart="startHold(); event.preventDefault();"
-                ontouchend="stopHold(); event.preventDefault();"
-                onmousedown="startHold();"
-                onmouseup="stopHold();">
-          HOLD<br>TO<br>TALK
-        </button>
-        <button class="toggle-btn" id="toggle-btn" onclick="toggleTalk();">
-          TOGGLE<br>TALK
-        </button>
-      </div>
-
-      <!-- RIGHT: Turn arrows + Fire + Use -->
-      <div class="right-panel">
-        <div class="turn-row">
-          <button class="turn-btn"
-                  ontouchstart="holdKey('leftarrow'); event.preventDefault();"
-                  ontouchend="releaseKey(); event.preventDefault();"
-                  onmousedown="holdKey('leftarrow');" onmouseup="releaseKey();">&#8592;</button>
-          <button class="turn-btn"
-                  ontouchstart="holdKey('rightarrow'); event.preventDefault();"
-                  ontouchend="releaseKey(); event.preventDefault();"
-                  onmousedown="holdKey('rightarrow');" onmouseup="releaseKey();">&#8594;</button>
-        </div>
-        <div class="action-row">
-          <button class="action-btn fire"
-                  ontouchstart="holdKey('fire'); event.preventDefault();"
-                  ontouchend="releaseKey(); event.preventDefault();"
-                  onmousedown="holdKey('fire');" onmouseup="releaseKey();">FIRE</button>
-          <button class="action-btn"
-                  ontouchstart="sendKey('interact'); event.preventDefault();"
-                  onmousedown="sendKey('interact');">USE</button>
-        </div>
-      </div>
-
+  <header>
+    <div class="brand">
+      <div class="skull"></div>
+      <h1>HELLPAD<small>DOOM CONTROLLER</small></h1>
     </div>
-  </body>
+    <div id="link" class="link"><span id="link-text">NO LINK</span><span class="lamp"></span></div>
+  </header>
+
+  <main>
+    <!-- LEFT: WASD movement -->
+    <div class="plate">
+      <div class="dpad">
+        <button class="btn up" data-hold="W" aria-label="Forward">▲</button>
+        <button class="btn left" data-hold="A" aria-label="Strafe left">◀</button>
+        <div class="hub"></div>
+        <button class="btn right" data-hold="D" aria-label="Strafe right">▶</button>
+        <button class="btn down" data-hold="S" aria-label="Back">▼</button>
+      </div>
+      <div class="plate-label">MOVE</div>
+    </div>
+
+    <!-- CENTRE: talk -->
+    <div class="plate">
+      <button class="btn talk" id="hold-btn"
+              ontouchstart="startHold(); event.preventDefault();"
+              ontouchend="stopHold(); event.preventDefault();"
+              onmousedown="startHold();"
+              onmouseup="stopHold();">
+        <span class="mic">🎙</span>
+        <span>HOLD<br>TO TALK</span>
+      </button>
+      <button class="btn switch" id="toggle-btn" onclick="toggleTalk();">
+        <span class="lamp"></span>
+        <span id="toggle-text">TALK<br>MODE OFF</span>
+      </button>
+    </div>
+
+    <!-- RIGHT: turn, fire, use -->
+    <div class="plate">
+      <div class="actions">
+        <button class="btn turn" data-hold="leftarrow" aria-label="Turn left">◀ TURN</button>
+        <button class="btn turn" data-hold="rightarrow" aria-label="Turn right">TURN ▶</button>
+        <button class="btn fire" data-hold="fire">FIRE</button>
+        <button class="btn use" data-tap="interact">USE</button>
+      </div>
+      <div class="plate-label">ACTION</div>
+    </div>
+  </main>
+
+  <div class="rotate">
+    <div class="skull"></div>
+    TURN YOUR PHONE<br>SIDEWAYS
+  </div>
+</body>
 </html>
